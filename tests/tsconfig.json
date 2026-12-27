@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noEmit": true, "rootDir": "..", "types": ["bun"], "module": "ESNext", "moduleResolution": "bundler" },
+  "include": ["../src/**/*.ts", "../scripts/**/*.ts", "../singbox-parity.config.ts", "./**/*.ts"]
+}

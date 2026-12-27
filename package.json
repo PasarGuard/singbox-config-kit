@@ -1,0 +1,44 @@
+{
+  "name": "@pasarguard/singbox-config-kit",
+  "version": "0.1.0",
+  "description": "Version-aware TypeScript engine for generating, validating, importing, analyzing, and exporting sing-box configuration JSON.",
+  "type": "module",
+  "packageManager": "bun",
+  "license": "AGPL-3.0",
+  "author": "PasarGuard",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PasarGuard/singbox-config-kit.git"
+  },
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./frontend": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./schema": { "types": "./dist/singbox/index.d.ts", "default": "./dist/singbox/index.js" },
+    "./presets": { "types": "./dist/presets/index.d.ts", "default": "./dist/presets/index.js" },
+    "./generators": { "types": "./dist/generators/index.d.ts", "default": "./dist/generators/index.js" },
+    "./exporters": { "types": "./dist/exporters/index.d.ts", "default": "./dist/exporters/index.js" },
+    "./exporters/uris": { "types": "./dist/exporters/uris.d.ts", "default": "./dist/exporters/uris.js" },
+    "./forms": { "types": "./dist/forms/index.d.ts", "default": "./dist/forms/index.js" },
+    "./pasarguard": { "types": "./dist/pasarguard/index.d.ts", "default": "./dist/pasarguard/index.js" },
+    "./node": { "types": "./dist/node/index.d.ts", "default": "./dist/node/index.js" }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "generate": "bun scripts/generate-singbox-manifest.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/tsconfig.json",
+    "test": "bun test",
+    "test:watch": "bun test --watch",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@stablelib/x25519": "^2.0.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.9",
+    "@types/node": "^20.12.12",
+    "ajv": "^8.17.1",
+    "typescript": "^5.5.4"
+  }
+}
