@@ -10,13 +10,16 @@ const KNOWN_DIFFERENCES: Readonly<Record<string, string>> = {
   "local rule set without file": "The kit cannot see the files of the server."
 };
 
+/** The release of the program, when it is not the newest one the kit knows. */
+const version = process.env.SINGBOX_VERSION ? { version: process.env.SINGBOX_VERSION } : {};
+
 describe.skipIf(!singboxBinary)("agreement with sing-box", () => {
   test("the kit finds an error where sing-box does not start", async () => {
     writeCertificate();
     const all = cases().map(([name, config]) => [name, JSON.parse(JSON.stringify(config)) as JsonValue] as const);
     const verdicts = await mapPool(all, 10, async ([name, config]) => {
       const complaint = await start(config);
-      const errors = validateSingboxConfig(config).filter((issue) => issue.severity === "error");
+      const errors = validateSingboxConfig(config, version).filter((issue) => issue.severity === "error");
       const same = (complaint === undefined) === (errors.length === 0);
       return same ? undefined : `${name}: sing-box says ${complaint ?? "ok"}; the kit says ${errors.map((issue) => `${issue.path} ${issue.message}`).join(" | ") || "ok"}`;
     });

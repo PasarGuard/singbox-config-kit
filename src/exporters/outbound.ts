@@ -154,8 +154,7 @@ function clientTls(inbound: JsonObject, host: ClientHost, type: string, transpor
     return compactObject({ enabled: true, server_name: serverName });
   }
   const isQuic = QUIC_TYPES.has(type) || transport?.type === "quic";
-  // Clients offer h3 over QUIC and h2 for HTTP/2, and nothing else unless told so.
-  const alpn = transport?.type === "http" ? ["h2"] : (host.alpn?.length ? [...host.alpn] : isQuic && !transport ? (asStrings(tls.alpn).length > 0 ? asStrings(tls.alpn) : ["h3"]) : undefined);
+  const alpn = clientAlpn(asStrings(tls.alpn), host, type, transport);
   const fingerprint = host.fingerprint || (isQuic ? undefined : "chrome");
   const client: Record<string, JsonValue | undefined> = { enabled: true, server_name: serverName, insecure: host.allowInsecure ? true : undefined, utls: fingerprint ? { enabled: true, fingerprint } : undefined, alpn };
   if (reality) {
@@ -164,4 +163,14 @@ function clientTls(inbound: JsonObject, host: ClientHost, type: string, transpor
     client.reality = compactObject({ enabled: true, public_key: publicKey, short_id: asStrings(reality.short_id).find((id) => id !== "") });
   }
   return compactObject(client);
+}
+
+/** Without a common protocol the server drops the connection, so what the client offers follows the inbound. */
+function clientAlpn(own: readonly string[], host: ClientHost, type: string, transport: JsonObject | undefined): readonly string[] | undefined {
+  if (transport?.type === "http") return ["h2"];
+  if (host.alpn?.length) return host.alpn;
+  if (transport || !QUIC_TYPES.has(type)) return undefined;
+  if (own.length > 0) return own;
+  // Hysteria2 speaks h3 unless told otherwise. A TUIC inbound without ALPN refuses clients that offer one, and Hysteria has a name of its own.
+  return type === "hysteria2" ? ["h3"] : undefined;
 }

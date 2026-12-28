@@ -2,6 +2,19 @@
 
 The sing-box counterpart of `@pasarguard/xray-config-kit`: generate, validate, import, analyze and export sing-box JSON in the browser.
 
+**Status: all eight phases are done.** "What turned out differently" lists where the result differs from the plan.
+
+## What turned out differently
+
+- **The schema is not complete.** It leaves out fields that sing-box still reads, such as `domain_strategy` and inline `acme`. The first look said it never rejects a config the program accepts, which is wrong for these. The kit has a list of them and reports them as deprecated.
+- **A second way to read DNS rules.** Since 1.14 a single rule with `query_type`, `ip_version` or a response field changes how sing-box reads all DNS rules, and refuses the older address filters next to it. The validator checks this, and the migration converts such rules only when it has to.
+- **Errors include what fails at the start,** not only at `sing-box check`. Missing rule sets, for example, only show when it starts.
+- **No zod and no profile layer.** The validator works on the upstream schema.
+- **Facts from the docs, not their text.** The manifest has defaults, versions and "required", and links to the page. The docs are GPL, and the kit also has a commercial license.
+- **No ECH key generator.** It needs HPKE key encoding that is not worth its size here. `sing-box generate ech-keypair` makes one.
+- **TUIC without ALPN.** Clients must not offer one then. The panel offers h3, so the exporter differs from the panel here on purpose.
+- **Added:** DNS rule forms, `dropHiddenFields`, notes about settings that work on one system only, and a real traffic test for every share link.
+
 ## What the first look showed
 
 Measured with sing-box v1.14.10 (the version node-pro embeds) and node-pro's build tags.
@@ -28,14 +41,14 @@ Measured with sing-box v1.14.10 (the version node-pro embeds) and node-pro's bui
 
 | Group | Functions |
 | --- | --- |
-| Validate | `validateSingboxConfig(config, { version, target, mode })`, `validateInboundDraft`, `validateOutboundDraft`, `validateRouteRuleDraft` |
+| Validate | `validateSingboxConfig(config, { version, target, excludedInbounds })`, `validateInboundDraft`, `validateOutboundDraft`, `validateRouteRuleDraft` |
 | Create | `createDefaultSingboxConfig`, `createDefaultInbound(type)`, `createDefaultOutbound(type)`, `createDefaultRouteRule`, `singboxPresets`, `addInbound` |
-| Generate | REALITY key pair, short id, Shadowsocks 2022 key, UUID, password, WireGuard key pair, ECH key pair if it stays browser-safe |
+| Generate | REALITY key pair, short id, Shadowsocks 2022 key, UUID, password, WireGuard key pair |
 | Import | `importSingboxConfig` (text with comments, or an object), `migrateSingboxConfig` |
 | Analyze | `analyzeConfig`, `explainConfig`, `diffConfigs`, `getLiveApplyImpact` |
 | Export | `inboundToOutbound`, `outboundToUri`, `uriToOutbound`, `generateClientConfig`, `generateSubscription` |
-| Forms | `getInboundFormMetadata`, `getOutboundFormMetadata`, `getEndpointFormMetadata`, `getRouteRuleFormMetadata`, `getDnsServerFormMetadata`, field visibility |
-| PasarGuard | `managedInboundTypes`, `getUserLogin(type, proxySettings)`, `getExcludedInbounds`, node checks |
+| Forms | `getInboundFormMetadata`, `getOutboundFormMetadata`, `getEndpointFormMetadata`, `getRouteRuleFormMetadata`, `getDnsServerFormMetadata`, `getDnsRuleFormMetadata`, `isFieldVisible`, `dropHiddenFields` |
+| PasarGuard | `managedInboundTypes`, `getUserLogin(inbound, proxySettings)`, `getExcludedInbounds`, node checks |
 | `/node` | `checkSingboxConfig` runs the real binary. Never part of the browser entry |
 
 ## Validation layers
@@ -47,7 +60,7 @@ Measured with sing-box v1.14.10 (the version node-pro embeds) and node-pro's bui
 5. **PasarGuard node (target only):** tag required and without `,` or `<=>`, no static users on managed inbounds, multi-user Shadowsocks methods, `flow` values, supported transports.
 6. **Deprecations:** a warning with the version of removal and the replacement.
 
-What the binary rejects is an error. What it accepts but cannot work is a warning, with an explanation.
+What the binary rejects at the check or at the start is an error. What it accepts but cannot work is a warning, with an explanation.
 
 ## Phases
 

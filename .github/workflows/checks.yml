@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Prepare sing-box matrix
+    runs-on: ubuntu-latest
+    outputs:
+      singbox-matrix: ${{ steps.matrix.outputs.singbox-matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Read sing-box matrix
+        id: matrix
+        shell: bash
+        run: |
+          set -euo pipefail
+          matrix="$(tr -d '\n' < .github/singbox-ci-matrix.json)"
+          echo "singbox-matrix=${matrix}" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Typecheck, build, test (${{ matrix.singbox-release }})
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.prepare.outputs.singbox-matrix) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Built from source, so that it has the same features as node-pro.
+      - name: Restore sing-box
+        id: singbox
+        uses: actions/cache@v4
+        with:
+          path: ~/sing-box
+          key: sing-box-${{ matrix.singbox-release }}-${{ hashFiles('singbox-parity.config.ts', 'scripts/build-singbox.sh') }}
+
+      - name: Setup Go
+        if: steps.singbox.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+
+      - name: Build sing-box
+        if: steps.singbox.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/sing-box
+          scripts/build-singbox.sh "${{ matrix.singbox-release }}" ~/sing-box/sing-box
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Build
+        run: bun run build
+
+      - name: Test
+        shell: bash
+        env:
+          SINGBOX_RELEASE: ${{ matrix.singbox-release }}
+        run: |
+          export SINGBOX_BINARY="$HOME/sing-box/sing-box" SINGBOX_VERSION="${SINGBOX_RELEASE#v}"
+          bun run test
+
+  upstream:
+    name: Upstream sing-box canary (non-blocking)
+    runs-on: ubuntu-latest
+    # Warns when there is a stable release the kit has no data for. It never fails.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compare with the newest release
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release="$(gh api "repos/SagerNet/sing-box/releases?per_page=30" --jq 'map(select((.draft | not) and (.prerelease | not))) | sort_by(.published_at) | last | .tag_name')"
+          [[ "$release" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if ! grep -qF "\"${release}\"" singbox-parity.config.ts; then
+            echo "::warning title=sing-box data is behind upstream::sing-box ${release} is not in singbox-parity.config.ts. Add it and run bun run generate."
+          fi

@@ -18,6 +18,14 @@ function hostOf({ name, host }: PanelCase): ClientHost {
   return { address: first("address") ?? "server.example.com", tag: name, ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== undefined)) };
 }
 
+/** The panel always offers h3 to TUIC inbounds, also to those without ALPN, which refuse it. */
+function withoutWrongAlpn(item: PanelCase, outbound: JsonObject): JsonObject {
+  const ownTls = item.inbound.tls as JsonObject | undefined;
+  if (item.inbound.type !== "tuic" || ownTls?.alpn) return outbound;
+  const { alpn, ...tls } = outbound.tls as JsonObject;
+  return { ...outbound, tls };
+}
+
 function exportCase(item: PanelCase): JsonObject {
   const login = getUserLogin(item.inbound, user);
   if (!login) throw new Error("no login");
@@ -36,7 +44,7 @@ function read(uri: string): unknown {
 describe("compared with the panel", () => {
   for (const item of cases) {
     test(`outbound: ${item.name}`, () => {
-      const expected = structuredClone(item.outbound);
+      const expected = structuredClone(withoutWrongAlpn(item, item.outbound));
       // The panel gives the hash of a certificate to a setting that takes the hash of a public key.
       Reflect.deleteProperty(Object(expected.tls), "certificate_public_key_sha256");
       expect(exportCase(item)).toEqual(expected);
@@ -48,13 +56,14 @@ describe("compared with the panel", () => {
       let link = item.link.replace(/&(pcs|pinSHA256)=\w+/g, "");
       // The panel writes IPv6 addresses without brackets, and leaves the ALPN of HTTP/2 out.
       link = link.replace("@2001:db8::1:", "@[2001:db8::1]:").replace("type=h2&", "alpn=h2&type=h2&");
+      if (item.inbound.type === "tuic" && !(item.inbound.tls as JsonObject).alpn) link = link.replace("&alpn=h3", "");
       expect(read(result.value)).toEqual(read(link));
     });
 
     test(`back from the link of the panel: ${item.name}`, () => {
       const result = uriToOutbound(item.link);
       if (!result.ok) throw new Error(JSON.stringify(result.errors));
-      expect(result.value as unknown as JsonObject).toEqual(exportCase(item));
+      expect(withoutWrongAlpn(item, result.value as unknown as JsonObject)).toEqual(exportCase(item));
     });
   }
 });
