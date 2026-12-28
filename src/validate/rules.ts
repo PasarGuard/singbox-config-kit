@@ -4,6 +4,7 @@ import { asList, asObject, asString, joinPointer } from "../core/json.js";
 import type { JsonObject, JsonValue } from "../core/types.js";
 import { sectionItems } from "../singbox/access.js";
 import { hasResolver } from "./deprecations.js";
+import { checkDnsMode } from "./dns-mode.js";
 import type { Report, ValidationContext } from "./report.js";
 
 /** Whether Go would refuse the pattern, or whether this cannot be told. */
@@ -236,6 +237,7 @@ export function checkRules({ config, report }: ValidationContext): void {
   checkReach(dnsRules, "/dns/rules", true, report);
   checkDnsServers(dns, report);
   checkDnsResponses(dnsRules, report);
+  checkDnsMode(config, report);
   for (const [index, set] of sectionItems(route, "rule_set")) checkRuleSet(set, joinPointer("/route/rule_set", index), report);
   if (asString(route.default_network_strategy) !== "" && route.auto_detect_interface !== true) {
     report.error({ code: "SBK_ROUTE_NETWORK_STRATEGY", path: "/route/default_network_strategy", message: "default_network_strategy needs auto_detect_interface." });

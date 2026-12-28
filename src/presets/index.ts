@@ -2,8 +2,10 @@ import type { SingboxConfig } from "../core/generated-types.js";
 import { asString } from "../core/json.js";
 import type { JsonObject, SingboxInbound, SingboxInboundType, SingboxTarget } from "../core/types.js";
 import { createBaseConfig, createDefaultInbound, defaultReality, defaultTls, type InboundDefaults } from "../generators/defaults.js";
-import { listenTransports, sectionItems } from "../singbox/access.js";
+import { freeTag, listenTransports, sectionItems } from "../singbox/access.js";
 import { VISION_FLOW, type Transport } from "../singbox/facts.js";
+
+export { freeTag } from "../singbox/access.js";
 
 type Preset = { readonly id: string; readonly label: string; readonly type: SingboxInboundType; readonly port: number; readonly transports: readonly Transport[] };
 
@@ -41,14 +43,6 @@ function presetInbound(id: SingboxPresetId, options: PresetOptions): JsonObject 
   }
   if (id === "vless-ws") return { ...inbound, tls: defaultTls(options), transport: { type: "ws", path: "/ws" } };
   return inbound;
-}
-
-/** The first of `base`, `base-2`, `base-3` and so on that is free. */
-export function freeTag(base: string, taken: Iterable<string>): string {
-  const tags = new Set(taken);
-  let tag = base;
-  for (let number = 2; tags.has(tag); number += 1) tag = `${base}-${number}`;
-  return tag;
 }
 
 /** The first port from `start` on that no inbound uses. TCP and UDP are apart. */

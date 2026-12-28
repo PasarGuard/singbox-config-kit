@@ -51,3 +51,11 @@ export function listenTransports(item: JsonObject): readonly Transport[] {
       return asObject(item.transport).type === "quic" ? ["udp"] : ["tcp"];
   }
 }
+
+/** The first of `base`, `base-2`, `base-3` and so on that is free. */
+export function freeTag(base: string, taken: Iterable<string>): string {
+  const tags = new Set(taken);
+  let tag = base;
+  for (let number = 2; tags.has(tag); number += 1) tag = `${base}-${number}`;
+  return tag;
+}

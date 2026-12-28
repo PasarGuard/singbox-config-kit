@@ -4,6 +4,7 @@ import type { JsonObject, JsonValue } from "../core/types.js";
 import { sectionItems } from "../singbox/access.js";
 import { singboxManifest } from "../singbox/manifest.js";
 import type { SingboxNotice, SingboxRelease } from "../singbox/schema-types.js";
+import { addressFields, findNewDnsMode } from "./dns-mode.js";
 import type { ValidationContext } from "./report.js";
 
 /** How each notice of sing-box shows in a config, and what to use instead. */
@@ -88,16 +89,14 @@ export function findDeprecations(config: JsonObject): { readonly id: string; rea
   }
 
   const rules = sectionItems(dns, "rules");
-  const usesResponses = rules.some(([, rule]) => rule.action === "evaluate" || rule.action === "respond" || (rule.match_response !== undefined && rule.match_response !== null && rule.match_response !== false));
+  // Then these are errors, which checkDnsMode reports.
+  const isNewMode = findNewDnsMode(config) !== undefined;
   for (const [index, rule] of rules) {
     const at = (name: string) => joinPointer("/dns/rules", index, name);
     if (asList(rule.outbound).length > 0) add("outbound-dns-rule-item", at("outbound"));
+    if (isNewMode) continue;
     if (rule.rule_set_ip_cidr_accept_empty === true) add("dns-rule-rule-set-ip-cidr-accept-empty", at("rule_set_ip_cidr_accept_empty"));
-    if (!usesResponses) {
-      for (const name of ["ip_cidr", "ip_is_private", "ip_accept_any"]) {
-        if (rule[name] === true || (rule[name] !== false && asList(rule[name]).length > 0)) add("legacy-dns-address-filter", at(name));
-      }
-    }
+    for (const name of addressFields(rule)) add("legacy-dns-address-filter", at(name));
     if (asString(rule.strategy) !== "") add("legacy-dns-rule-strategy", at("strategy"));
   }
   if (dns.independent_cache === true) add("independent-dns-cache", "/dns/independent_cache");

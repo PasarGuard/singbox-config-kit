@@ -44,7 +44,9 @@ export type ValidateOptions = VersionOptions & {
 };
 
 export type DiffEntry = {
-  readonly op: "added" | "removed" | "changed";
+  /** `moved`: the entries of a list are the same, but stand in another order. */
+  readonly op: "added" | "removed" | "changed" | "moved";
+  /** Points into the new config, for `removed` into the old one. */
   readonly path: string;
   readonly before?: JsonValue;
   readonly after?: JsonValue;
