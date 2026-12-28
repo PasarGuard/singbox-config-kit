@@ -1,4 +1,5 @@
 import type { SingboxEndpointType, SingboxInboundType, SingboxOutboundType } from "../../src/core/types.js";
+import type { DnsServerType } from "../../src/generators/index.js";
 import { getSingboxJsonSchema } from "../../src/singbox/release.js";
 import type { SchemaNode } from "../../src/singbox/schema-types.js";
 
@@ -17,3 +18,4 @@ export function typesOf(definition: string): string[] {
 export const inboundTypes = typesOf("Inbound") as SingboxInboundType[];
 export const outboundTypes = typesOf("Outbound") as SingboxOutboundType[];
 export const endpointTypes = typesOf("Endpoint") as SingboxEndpointType[];
+export const dnsServerTypes = typesOf("DNSServer") as Exclude<DnsServerType, undefined>[];

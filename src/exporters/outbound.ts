@@ -23,7 +23,7 @@ export function listInboundUsers(inbound: SingboxInbound | JsonObject): { readon
     const text = (name: string): string | undefined => asString(user[name]) || undefined;
     return {
       name: asString(user.name) || asString(user.username),
-      login: compactObject({ uuid: text("uuid"), username: text("username"), password: text("password") ?? text("auth_str") ?? text("user_key"), flow: text("flow") }) as ClientLogin
+      login: compactObject({ uuid: text("uuid"), username: text("username"), password: text("password") ?? text("auth_str") ?? text("userkey"), flow: text("flow") }) as ClientLogin
     };
   });
 }
@@ -77,7 +77,7 @@ export function inboundToOutbound(inbound: SingboxInbound | JsonObject, login: C
       break;
     case "snell":
       // A version 5 server takes version 4 clients, and sing-box has no version 5 client.
-      Object.assign(base, { version: Number(item.version) === 5 ? 4 : item.version, psk: item.psk, user_key: sectionItems(item, "users").length > 0 ? need("password") : undefined, obfs_mode: item.obfs_mode, obfs_host: item.obfs_host });
+      Object.assign(base, { version: Number(item.version) === 5 ? 4 : item.version, psk: item.psk, userkey: sectionItems(item, "users").length > 0 ? need("password") : undefined, obfs_mode: item.obfs_mode, obfs_host: item.obfs_host });
       break;
     case "socks":
     case "mixed":
