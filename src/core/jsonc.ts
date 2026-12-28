@@ -9,6 +9,9 @@ export type JsoncResult = {
   readonly duplicates: readonly string[];
 };
 
+/** No config is this deep. Without a limit such a text would crash the page. */
+const MAX_DEPTH = 200;
+
 class SyntaxProblem extends Error {
   constructor(message: string, readonly offset: number) {
     super(message);
@@ -18,6 +21,7 @@ class SyntaxProblem extends Error {
 /** Reads JSON the way sing-box does: with comments (`//`, `#` and block comments) and commas at the end of lists. */
 export function parseJsonc(text: string): JsoncResult {
   const duplicates: string[] = [];
+  let depth = 0;
   let at = text.charCodeAt(0) === 0xfeff ? 1 : 0;
 
   const fail = (message: string, offset = at): never => {
@@ -59,8 +63,13 @@ export function parseJsonc(text: string): JsoncResult {
     const char = text[at];
     if (char === undefined) return fail("The JSON ends too early");
     if (char === '"') return string();
-    if (char === "{") return object(path);
-    if (char === "[") return list(path);
+    if (char === "{" || char === "[") {
+      depth += 1;
+      if (depth > MAX_DEPTH) fail("The JSON has too many levels");
+      const result = char === "{" ? object(path) : list(path);
+      depth -= 1;
+      return result;
+    }
     const word = /^(?:true|false|null|-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w.+-])/.exec(text.slice(at, at + 400))?.[0];
     if (word === undefined) return fail(`Unexpected ${JSON.stringify(char)}`);
     at += word.length;

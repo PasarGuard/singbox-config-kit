@@ -19,8 +19,8 @@ config = addInbound(config, "hysteria2", { target: "pasarguard-node" });
 const issues = validateSingboxConfig(config, { target: "pasarguard-node" });
 // [{ code: "SBK_…", severity: "error" | "warning" | "info", path: "/inbounds/0/tls", message, suggestion }]
 
-// Text with comments, older configs and wrong spelling of names.
-const { config: imported, changes, issues: problems } = importSingboxConfig(text);
+// Text with comments and wrong spelling of names. With `migrate` also configs for older versions.
+const { config: imported, changes, issues: problems } = importSingboxConfig(text, { migrate: true });
 ```
 
 An **error** is what sing-box refuses when it checks or starts a config. A **warning** is what it accepts, but does not work, is unsafe or will be removed. The kit says in `suggestion` what to do.

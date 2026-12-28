@@ -3,7 +3,7 @@ import { bytesToBase64, looseBase64ToBytes } from "../core/base64.js";
 import { asString } from "../core/json.js";
 import type { JsonObject, SingboxInbound } from "../core/types.js";
 import type { ClientLogin } from "../exporters/types.js";
-import { SHADOWSOCKS_2022_KEY_SIZES } from "../singbox/facts.js";
+import { isShadowsocks2022, SHADOWSOCKS_2022_KEY_SIZES } from "../singbox/facts.js";
 import type { PanelCredentials } from "./users.js";
 
 /** The key node and panel make out of a user's password for Shadowsocks 2022. A key of the right length stays. */
@@ -35,7 +35,7 @@ export function getUserLogin(inbound: SingboxInbound | JsonObject, credentials: 
       const secret = credentials.shadowsocks?.password;
       const method = asString(item.method);
       if (!secret) return undefined;
-      return { password: method in SHADOWSOCKS_2022_KEY_SIZES ? shadowsocks2022UserKey(secret, method) : secret };
+      return { password: isShadowsocks2022(method) ? shadowsocks2022UserKey(secret, method) : secret };
     }
     case "hysteria2":
       return credentials.hysteria?.auth ? { password: credentials.hysteria.auth } : undefined;

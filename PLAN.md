@@ -13,6 +13,7 @@ The sing-box counterpart of `@pasarguard/xray-config-kit`: generate, validate, i
 - **Facts from the docs, not their text.** The manifest has defaults, versions and "required", and links to the page. The docs are GPL, and the kit also has a commercial license.
 - **No ECH key generator.** It needs HPKE key encoding that is not worth its size here. `sing-box generate ech-keypair` makes one.
 - **TUIC without ALPN.** Clients must not offer one then. The panel offers h3, so the exporter differs from the panel here on purpose.
+- **Checked by chance too.** Test configs with random changes found gaps that the planned cases missed, such as references of the SSM API. Those are cases now.
 - **Added:** DNS rule forms, `dropHiddenFields`, notes about settings that work on one system only, and a real traffic test for every share link.
 
 ## What the first look showed

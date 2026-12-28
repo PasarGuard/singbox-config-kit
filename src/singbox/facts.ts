@@ -12,6 +12,10 @@ export const SHADOWSOCKS_2022_KEY_SIZES: Readonly<Record<string, number>> = {
   "2022-blake3-chacha20-poly1305": 32
 };
 
+export function isShadowsocks2022(method: string): boolean {
+  return Object.hasOwn(SHADOWSOCKS_2022_KEY_SIZES, method);
+}
+
 /** The Shadowsocks 2022 cipher that cannot tell users apart. */
 export const SHADOWSOCKS_SINGLE_USER_2022 = "2022-blake3-chacha20-poly1305";
 

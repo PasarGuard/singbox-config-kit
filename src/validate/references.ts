@@ -1,4 +1,4 @@
-import { asObject, asString, asStrings, joinPointer } from "../core/json.js";
+import { asList, asObject, asString, asStrings, joinPointer } from "../core/json.js";
 import type { JsonObject } from "../core/types.js";
 import { sectionItems } from "../singbox/access.js";
 import type { TagKind } from "../singbox/schema-types.js";
@@ -62,6 +62,8 @@ export function checkReferences({ config, report }: ValidationContext, reference
     if (known.has(reference.tag)) continue;
     // Without any outbound sing-box adds this one, but looks for route.final before it does.
     if (reference.kind === "outbound" && reference.tag === "direct" && known.size === 0 && reference.path !== "/route/final") continue;
+    // The same goes for DNS servers, which only the rules look for later.
+    if (reference.kind === "dns_server" && reference.tag === "local" && known.size === 0 && reference.path.startsWith("/dns/rules/")) continue;
     if (reference.kind === "network_namespace") {
       if (reference.tag.includes("/") || known.size === 0) continue;
     }
@@ -77,8 +79,31 @@ export function checkReferences({ config, report }: ValidationContext, reference
     if (isIgnoredByBinary(reference)) report.warn(finding);
     else report.error(finding);
   }
+  if (asString(route.final) === "" && sectionItems(config, "outbounds").length === 0 && tags.outbound.has("direct")) {
+    const index = sectionItems(config, "endpoints").find(([, item]) => item.tag === "direct")?.[0] ?? 0;
+    report.error({ code: "SBK_TAG_DIRECT", category: "reference", path: joinPointer("/endpoints", index, "tag"), message: 'Without outbounds sing-box adds one with the tag "direct", and crashes when an endpoint has that tag.', suggestion: "Rename the endpoint, or add an outbound." });
+  }
+  checkSsmServers(config, report);
   checkDuplicates(config, report);
   checkOutboundCycles(config, report);
+}
+
+/** `servers` of the SSM API leads from a path to the tag of a Shadowsocks inbound, which the schema does not say. */
+function checkSsmServers(config: JsonObject, report: ValidationContext["report"]): void {
+  for (const [index, service] of sectionItems(config, "services")) {
+    if (service.type !== "ssm-api") continue;
+    const servers = Object.entries(asObject(service.servers));
+    if (servers.length === 0) report.error({ code: "SBK_SSM_SERVERS", path: joinPointer("/services", index, "servers"), message: "The SSM API needs at least one Shadowsocks inbound to manage." });
+    for (const [name, value] of servers) {
+      const tag = asString(value);
+      const path = joinPointer("/services", index, "servers", name);
+      const inbound = sectionItems(config, "inbounds").find(([position, item]) => (asString(item.tag) || String(position)) === tag)?.[1];
+      if (!inbound) report.error({ code: "SBK_REFERENCE_MISSING", category: "reference", path, message: `There is no inbound with the tag "${tag}".`, suggestion: "Use the tag of a Shadowsocks inbound with managed set to true." });
+      else if (inbound.type !== "shadowsocks" || (inbound.managed !== true && asList(inbound.users).length === 0)) {
+        report.error({ code: "SBK_SSM_SERVERS", path, message: `The SSM API cannot manage the inbound "${tag}".`, suggestion: "Use a Shadowsocks inbound with managed set to true." });
+      }
+    }
+  }
 }
 
 function checkDuplicates(config: JsonObject, report: ValidationContext["report"]): void {

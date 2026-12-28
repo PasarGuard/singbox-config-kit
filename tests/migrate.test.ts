@@ -22,6 +22,14 @@ describe("migrateSingboxConfig", () => {
 });
 
 describe("importSingboxConfig", () => {
+  test("survives hostile text", () => {
+    const { ok, config } = importSingboxConfig('{"__proto__": {"polluted": 1}, "inbounds": [{"type": "constructor", "toString": 1}]}');
+    expect(ok).toBe(false);
+    expect(Object.keys(config ?? {})).toEqual(["__proto__", "inbounds"]);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(importSingboxConfig(`{"log": ${"[".repeat(20_000)}`).issues[0]?.message).toContain("too many levels");
+  });
+
   test("reads comments and says where the text is broken", () => {
     const { config, ok } = importSingboxConfig('{\n // a comment\n "log": {"level": "warn",},\n}');
     expect([ok, config]).toEqual([true, { log: { level: "warn" } }]);

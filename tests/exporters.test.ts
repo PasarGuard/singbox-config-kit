@@ -95,6 +95,14 @@ describe("links", () => {
     expect(ok("vless://id@example.com:80?type=ws&path=%2F%3Fed%3D2560&host=a.com")).toMatchObject({ transport: { type: "ws", path: "/", max_early_data: 2560, headers: { host: ["a.com"] } } });
   });
 
+  test("port ranges of Hysteria2 survive", () => {
+    const outbound = { type: "hysteria2", tag: "a", server: "a.com", server_port: 443, server_ports: ["20000:30000", "443:443"], password: "p", tls: { enabled: true, server_name: "a.com" } };
+    const link = outboundToUri(outbound);
+    expect(link.ok && link.value).toContain("mport=20000-30000%2C443-443");
+    expect(link.ok && link.warnings).toEqual([]);
+    expect(ok(link.ok ? link.value : "")).toEqual(outbound);
+  });
+
   test("refuses what sing-box cannot do", () => {
     expect(code("nonsense")).toBe("SBK_LINK_SYNTAX");
     expect(code("wireguard://a@b:1")).toBe("SBK_LINK_SCHEME");

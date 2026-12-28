@@ -7,6 +7,7 @@ import { mapPool, singboxBinary, start } from "../helpers/singbox.js";
 /** Differences that are known and why they stay. */
 const KNOWN_DIFFERENCES: Readonly<Record<string, string>> = {
   "field in capitals": "sing-box ignores the case of most field names. The kit asks for the documented spelling, which the panel and other tools rely on. The importer corrects it.",
+  "empty unknown field in an inbound": "sing-box overlooks an unknown field there when its value is an empty list or object. It is still a mistake.",
   "local rule set without file": "The kit cannot see the files of the server."
 };
 

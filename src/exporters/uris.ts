@@ -117,7 +117,7 @@ const BUILDERS: Readonly<Record<string, (outbound: JsonObject) => string>> = {
     // `fm` says the same to Xray clients.
     const mask = isSalamander ? JSON.stringify({ udp: [{ type: "salamander", settings: { password } }] }) : undefined;
     const ports = asStrings(outbound.server_ports).map((range) => range.replace(":", "-")).join(",");
-    return link("hysteria2", encode(asString(outbound.password), ":"), outbound, { obfs: asString(obfs.type), "obfs-password": password, mports: ports, fm: mask, ...tlsParameters(outbound) });
+    return link("hysteria2", encode(asString(outbound.password), ":"), outbound, { obfs: asString(obfs.type), "obfs-password": password, mport: ports, fm: mask, ...tlsParameters(outbound) });
   },
   hysteria: (outbound) => {
     const { sni, alpn, allowInsecure } = tlsParameters(outbound);
@@ -152,7 +152,7 @@ export const linkTypes: readonly string[] = Object.keys(BUILDERS);
 export function outboundToUri(input: SingboxOutbound | JsonObject): Result<string> {
   const outbound = input as JsonObject;
   const type = asString(outbound.type);
-  const build = BUILDERS[type];
+  const build = Object.hasOwn(BUILDERS, type) ? BUILDERS[type] : undefined;
   if (!build) return issuesToResult("", [makeIssue({ code: "SBK_EXPORT_TYPE", severity: "error", category: "compatibility", path: "/type", message: `There are no share links for ${type || "an outbound without a type"}.` })]);
   if (asString(outbound.server) === "") return issuesToResult("", [makeIssue({ code: "SBK_EXPORT_ADDRESS", severity: "error", category: "compatibility", path: "/server", message: "The link needs the address of a server." })]);
   const uri = build(outbound);
@@ -338,7 +338,7 @@ function readHysteria2(uri: string): JsonObject {
   const hops = /[,-]/.test(ranges);
   const parts = split(hops ? uri.replace(`:${ranges}`, `:${/^\d+/.exec(ranges)?.[0] ?? ""}`) : uri, 443);
   const get = (name: string): string | undefined => parts.parameters.get(name);
-  const ports = portRanges(get("mports") ?? (hops ? ranges : ""));
+  const ports = portRanges(get("mport") ?? get("mports") ?? (hops ? ranges : ""));
   const obfs = get("obfs") ?? "";
   if (obfs !== "" && obfs !== "none" && obfs !== "salamander") throw new LinkProblem("SBK_LINK_OBFS", `sing-box has no obfuscation "${obfs}" in links.`);
   return finish(

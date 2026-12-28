@@ -4,7 +4,7 @@ import { issuesToResult, type Result } from "../core/result.js";
 import type { Issue, JsonObject, JsonValue, SingboxInbound, SingboxOutbound } from "../core/types.js";
 import { getRealityPublicKey } from "../generators/keys.js";
 import { enabledReality, enabledTls, sectionItems } from "../singbox/access.js";
-import { SHADOWSOCKS_2022_KEY_SIZES } from "../singbox/facts.js";
+import { isShadowsocks2022 } from "../singbox/facts.js";
 import type { ClientHost, ClientLogin } from "./types.js";
 
 const QUIC_TYPES = new Set(["hysteria", "hysteria2", "tuic"]);
@@ -100,7 +100,7 @@ export function inboundToOutbound(inbound: SingboxInbound | JsonObject, login: C
 function shadowsocksPassword(inbound: JsonObject, login: ClientLogin): string | undefined {
   const own = asString(inbound.password);
   if (!login.password) return sectionItems(inbound, "users").length === 0 && own !== "" ? own : undefined;
-  return asString(inbound.method) in SHADOWSOCKS_2022_KEY_SIZES ? `${own}:${login.password}` : login.password;
+  return isShadowsocks2022(asString(inbound.method)) ? `${own}:${login.password}` : login.password;
 }
 
 function clientObfs(inbound: JsonObject): JsonObject | undefined {

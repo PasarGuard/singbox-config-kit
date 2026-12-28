@@ -3,7 +3,7 @@ import { asList, asObject, asString, asStrings, joinPointer } from "../core/json
 import type { JsonObject } from "../core/types.js";
 import { isManagedInboundType, nodeInboundTypes } from "../pasarguard/users.js";
 import { enabledReality, enabledTls, sectionItems } from "../singbox/access.js";
-import { SHADOWSOCKS_2022_KEY_SIZES, VISION_FLOW } from "../singbox/facts.js";
+import { isShadowsocks2022, SHADOWSOCKS_2022_KEY_SIZES, VISION_FLOW } from "../singbox/facts.js";
 import { isMultiUserMethod } from "./protocol.js";
 import type { ValidationContext } from "./report.js";
 
@@ -79,7 +79,7 @@ function checkManaged(inbound: JsonObject, path: string, report: ValidationConte
   }
   if (type === "shadowsocks") {
     const method = asString(inbound.method);
-    if (isMultiUserMethod(method) && method in SHADOWSOCKS_2022_KEY_SIZES && base64ToBytes(asString(inbound.password))?.length !== SHADOWSOCKS_2022_KEY_SIZES[method]) {
+    if (isMultiUserMethod(method) && isShadowsocks2022(method) && base64ToBytes(asString(inbound.password))?.length !== SHADOWSOCKS_2022_KEY_SIZES[method]) {
       report.error({ ...node, code: "SBK_SS2022_KEY", path: at("password"), message: `PasarGuard needs a key of exactly ${SHADOWSOCKS_2022_KEY_SIZES[method]} bytes in base64.`, suggestion: `Generate one with generateShadowsocksPassword("${method}").` });
     }
   }

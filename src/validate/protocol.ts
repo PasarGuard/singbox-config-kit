@@ -4,7 +4,7 @@ import { parseIp } from "../core/ip.js";
 import { asList, asObject, asString, asStrings, isJsonObject, joinPointer } from "../core/json.js";
 import type { JsonObject, JsonValue } from "../core/types.js";
 import { enabledReality, enabledTls, sectionItems } from "../singbox/access.js";
-import { SHADOWSOCKS_2022_KEY_SIZES, SHADOWSOCKS_AEAD_METHODS, SHADOWSOCKS_SINGLE_USER_2022, TLS_EXPECTED_TYPES, TLS_REQUIRED_TYPES, VISION_FLOW } from "../singbox/facts.js";
+import { isShadowsocks2022, SHADOWSOCKS_2022_KEY_SIZES, SHADOWSOCKS_AEAD_METHODS, SHADOWSOCKS_SINGLE_USER_2022, TLS_EXPECTED_TYPES, TLS_REQUIRED_TYPES, VISION_FLOW } from "../singbox/facts.js";
 import type { Report, ValidationContext } from "./report.js";
 import { checkInboundTls, checkOutboundTls } from "./tls.js";
 
@@ -117,6 +117,9 @@ function checkRealityCarrier(item: JsonObject, path: string, report: Report): vo
 function checkTransport(item: JsonObject, path: string, report: Report): void {
   const transport = asObject(item.transport);
   const at = joinPointer(path, "transport");
+  if (transport.type === null && Object.values(transport).some((value) => value !== null && value !== "")) {
+    report.error({ code: "SBK_TRANSPORT_TYPE", path: joinPointer(at, "type"), message: "The transport has settings but no type.", suggestion: "Choose a type, or remove the transport." });
+  }
   if (transport.type === "quic" && !enabledTls(item)) {
     report.error({ code: "SBK_TLS_REQUIRED", path: joinPointer(path, "tls"), message: "The QUIC transport needs TLS.", suggestion: "Turn TLS on." });
   }
@@ -201,12 +204,12 @@ function checkShadowsocksInbound(inbound: JsonObject, path: string, report: Repo
   const [people, destinations] = [users(inbound), sectionItems(inbound, "destinations")];
   if (people.length > 0 && destinations.length > 0) report.error({ code: "SBK_SHADOWSOCKS_MODE", path: at("destinations"), message: "users and destinations cannot be combined." });
   if (inbound.managed === true && people.length + destinations.length > 0) report.error({ code: "SBK_SHADOWSOCKS_MODE", path: at("managed"), message: "A managed server gets its users from the service, so it takes no users and no destinations." });
-  if (destinations.length > 0 && !(method in SHADOWSOCKS_2022_KEY_SIZES)) {
+  if (destinations.length > 0 && !isShadowsocks2022(method)) {
     report.error({ code: "SBK_SHADOWSOCKS_METHOD", path: at("method"), message: "A relay with destinations needs a Shadowsocks 2022 method." });
   } else if ((people.length > 0 || destinations.length > 0 || inbound.managed === true || managed) && !isMultiUserMethod(method)) {
     report.error({ code: "SBK_SHADOWSOCKS_METHOD", path: at("method"), message: `${method || "This method"} does not support several users.`, suggestion: "Use 2022-blake3-aes-128-gcm or an AEAD method such as aes-256-gcm." });
   }
-  if (method in SHADOWSOCKS_2022_KEY_SIZES) {
+  if (isShadowsocks2022(method)) {
     checkShadowsocks2022Key(method, password, at("password"), report);
     for (const [name, list] of [["users", people], ["destinations", destinations]] as const) {
       for (const [index, item] of list) checkShadowsocks2022Key(method, asString(item.password), at(name, index, "password"), report);
@@ -223,7 +226,7 @@ function checkShadowsocksInbound(inbound: JsonObject, path: string, report: Repo
 }
 
 export function isMultiUserMethod(method: string): boolean {
-  return (SHADOWSOCKS_AEAD_METHODS as readonly string[]).includes(method) || (method in SHADOWSOCKS_2022_KEY_SIZES && method !== SHADOWSOCKS_SINGLE_USER_2022);
+  return (SHADOWSOCKS_AEAD_METHODS as readonly string[]).includes(method) || (isShadowsocks2022(method) && method !== SHADOWSOCKS_SINGLE_USER_2022);
 }
 
 function checkPadding(inbound: JsonObject, path: string, report: Report): void {
@@ -279,7 +282,7 @@ export function checkOutbound(outbound: JsonObject, path: string, report: Report
     case "shadowsocks": {
       const method = asString(outbound.method);
       const parts = asString(outbound.password).split(":");
-      if (method in SHADOWSOCKS_2022_KEY_SIZES) parts.forEach((part) => checkShadowsocks2022Key(method, part, joinPointer(path, "password"), report, true));
+      if (isShadowsocks2022(method)) parts.forEach((part) => checkShadowsocks2022Key(method, part, joinPointer(path, "password"), report, true));
       else if (method !== "none" && asString(outbound.password) === "") report.error({ code: "SBK_PASSWORD_MISSING", path: joinPointer(path, "password"), message: "Shadowsocks needs a password." });
       break;
     }

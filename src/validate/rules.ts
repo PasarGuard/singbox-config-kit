@@ -98,7 +98,8 @@ function checkRule(rule: JsonObject, path: string, kind: "route" | "dns" | "head
   walk(rule, path, (item, at) => {
     checkItems(item, at, report);
     const isTop = at === path;
-    const used = Object.entries(item).some(([name, value]) => !["type", "invert"].includes(name) && value !== null && value !== undefined && !(Array.isArray(value) && value.length === 0) && value !== "" && value !== false);
+    // An empty text in place of a list is a list with an empty text. Only clash_mode is a plain text.
+    const used = Object.entries(item).some(([name, value]) => !["type", "invert"].includes(name) && value !== null && value !== undefined && !(Array.isArray(value) && value.length === 0) && !(name === "clash_mode" && value === "") && value !== false);
     const empty = item.type === "logical" ? asList(item.rules).length === 0 : !used;
     const finding = { code: "SBK_RULE_EMPTY", path: at, message: "The rule has no conditions.", suggestion: "Add a condition, such as domain_suffix or ip_cidr." };
     // sing-box lets an empty DNS rule pass and ignores it.

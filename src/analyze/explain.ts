@@ -13,7 +13,7 @@ const NAMES: Readonly<Record<string, string>> = {
 
 /** The name of a protocol as people write it. */
 export function getTypeName(type: string): string {
-  return NAMES[type] ?? type;
+  return Object.hasOwn(NAMES, type) ? (NAMES[type] as string) : type;
 }
 
 function security(item: JsonObject): string | undefined {

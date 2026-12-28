@@ -383,6 +383,23 @@ export function cases(): (readonly [string, unknown])[] {
     ["unknown service", { services: [{ type: "ccm" }] }],
     ["clash API", { outbounds: [direct], experimental: { clash_api: { external_controller: "127.0.0.1:20962", secret: "x" }, cache_file: { enabled: true, path: "cache-a.db" } } }],
     ["removed clash API field", { outbounds: [direct], experimental: { clash_api: { store_selected: true } } }],
-    ["ntp", { outbounds: [direct], ntp: { enabled: true, server: "127.0.0.1", server_port: 123, interval: "30m" } }]
+    ["ntp", { outbounds: [direct], ntp: { enabled: true, server: "127.0.0.1", server_port: 123, interval: "30m" } }],
+
+    // Found by changing the cases above at random
+    ["endpoint named direct without outbounds", { endpoints: [wireguard({ tag: "direct" })] }],
+    ["endpoint named direct with a final outbound", { endpoints: [wireguard({ tag: "direct" })], route: { final: "direct" } }],
+    ["logical rule with an empty text", withRules({ type: "logical", mode: "and", rules: [{ protocol: "" }], action: "sniff" })],
+    ["logical rule with an empty clash mode", withRules({ type: "logical", mode: "and", rules: [{ clash_mode: "" }], action: "sniff" })],
+    ["SSM API for an unknown inbound", { services: [{ type: "ssm-api", tag: "s", listen: "127.0.0.1", listen_port: 20991, servers: { "/": "nope" } }] }],
+    ["SSM API for a single user inbound", { ...withInbounds(inbound("shadowsocks", { method: "2022-blake3-aes-128-gcm", password: key(16) })), services: [{ type: "ssm-api", tag: "s", listen: "127.0.0.1", listen_port: 20992, servers: { "/": "in" } }] }],
+    ["SSM API for an inbound with users", { ...withInbounds(inbound("shadowsocks", { method: "2022-blake3-aes-128-gcm", password: key(16), users: [{ name: "a", password: key(16) }] })), services: [{ type: "ssm-api", tag: "s", listen: "127.0.0.1", listen_port: 20994, servers: { "/": "in" } }] }],
+    ["SSM API without servers", { services: [{ type: "ssm-api", tag: "s", listen: "127.0.0.1", listen_port: 20993, servers: {} }] }],
+    ["transport without a type", withInbounds(inbound("vless", { users: [user], transport: { type: null, path: "/a" } }))],
+    ["DNS rule without servers", { dns: { rules: [{ domain: ["a.com"], server: "local" }] } }],
+    ["DNS rule without servers for another one", { dns: { rules: [{ domain: ["a.com"], server: "other" }] } }],
+    ["DNS final without servers", { dns: { final: "local" } }],
+    ["resolver without servers", { outbounds: [ss({ domain_resolver: "local" })] }],
+    ["default resolver without servers", { outbounds: [direct], route: { default_domain_resolver: "local" } }],
+    ["empty unknown field in an inbound", withInbounds(inbound("socks", { nope: [] }))]
   ];
 }
