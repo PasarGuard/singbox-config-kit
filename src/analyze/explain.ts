@@ -38,7 +38,7 @@ function sentence(parts: readonly (string | undefined)[]): string {
 
 function explainInbound(item: JsonObject): string {
   const networks = listenTransports(item);
-  const place = networks.length === 0 ? undefined : `listens on ${asString(item.listen) || DEFAULT_LISTEN} port ${typeof item.listen_port === "number" && item.listen_port > 0 ? item.listen_port : "chosen by the system"} (${networks.join(" and ").toUpperCase()})`;
+  const place = networks.length === 0 ? undefined : `listens on ${asString(item.listen) || DEFAULT_LISTEN} port ${typeof item.listen_port === "number" && item.listen_port > 0 ? item.listen_port : "chosen by the system"} (${networks.map((network) => network.toUpperCase()).join(" and ")})`;
   const users = asList(item.users).length;
   return sentence([place ?? "opens no port", security(item), transport(item), users > 0 ? `${users} ${users === 1 ? "user" : "users"} in the config` : undefined]);
 }

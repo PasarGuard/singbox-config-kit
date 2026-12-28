@@ -31,7 +31,8 @@ export function check(config: unknown): Promise<string | undefined> {
 /** The complaint of `sing-box run`, or undefined when it is still running after a moment. */
 export async function start(config: unknown, milliseconds = 700): Promise<string | undefined> {
   const { code, output } = await run(["run", "-D", workDirectory, "-c", writeConfig(config)], milliseconds);
-  return code === undefined ? undefined : output || `exit code ${code}`;
+  // On a busy machine it may not have come to the config yet. `check` always answers.
+  return code === undefined ? check(config) : output || `exit code ${code}`;
 }
 
 function run(args: readonly string[], milliseconds: number): Promise<{ readonly code: number | undefined; readonly output: string }> {

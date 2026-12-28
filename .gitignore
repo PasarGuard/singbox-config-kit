@@ -1,5 +1,6 @@
 node_modules
 dist
+playground/kit.js
 .env
 .env.local
 .env.development.local

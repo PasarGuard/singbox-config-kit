@@ -55,6 +55,7 @@
     }
   },
   "scripts": {
+    "playground": "bun build src/index.ts --target=browser --format=esm --minify --outfile=playground/kit.js && bun playground/index.html",
     "build": "tsc -p tsconfig.json",
     "generate": "bun scripts/generate-singbox-manifest.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/tsconfig.json",

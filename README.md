@@ -85,6 +85,16 @@ await checkSingboxConfig(config); // asks the real program, from SINGBOX_BINARY 
 | `/pasarguard` | Which inbounds the panel manages, and the logins of its users |
 | `/node` | The real program. For servers only |
 
+## Playground
+
+`playground/` is a visual editor for a whole core, made only of what the kit knows: forms, checks, client links and what saving would do to connected users. It runs in the browser with sample data and is not part of the package.
+
+```bash
+bun run playground
+```
+
+It contains [Preact with htm](https://github.com/developit/htm) (MIT, Apache-2.0), icons from [Lucide](https://lucide.dev) (ISC) and the font [Inter](https://rsms.me/inter/) (OFL).
+
 ## Known limits
 
 - The kit cannot see files of the server, such as a missing certificate or local rule set.
