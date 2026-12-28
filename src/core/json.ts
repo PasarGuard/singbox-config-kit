@@ -69,3 +69,19 @@ export function asStrings(value: JsonValue | undefined): string[] {
 export function compactObject<T extends Record<string, unknown>>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([, item]) => item !== undefined)) as T;
 }
+
+/** The value a JSON Pointer names. `""` and `/` are the root. */
+export function getAtPointer(root: JsonValue, pointer: string): JsonValue | undefined {
+  if (pointer === "" || pointer === "/") return root;
+  let value: JsonValue | undefined = root;
+  for (const segment of parsePointer(pointer)) {
+    if (Array.isArray(value)) value = (value as readonly JsonValue[])[Number(segment)];
+    else if (isJsonObject(value)) value = Object.hasOwn(value, segment) ? value[segment] : undefined;
+    else return undefined;
+  }
+  return value;
+}
+
+export function parsePointer(pointer: string): string[] {
+  return pointer.split("/").slice(1).map((segment) => segment.replace(/~1/g, "/").replace(/~0/g, "~"));
+}
