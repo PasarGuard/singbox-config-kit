@@ -71,6 +71,9 @@ export function checkInbound(inbound: JsonObject, path: string, report: Report, 
     case "snell":
       if (asString(inbound.psk) === "") report.error({ code: "SBK_PASSWORD_MISSING", path: joinPointer(path, "psk"), message: "Snell needs a pre-shared key." });
       break;
+    case "cloudflared":
+      if (asString(inbound.token) === "") report.error({ code: "SBK_CLOUDFLARED_TOKEN", path: joinPointer(path, "token"), message: "The tunnel needs its token.", suggestion: "Copy it from the Cloudflare dashboard." });
+      break;
     case "tun":
       if (inbound.auto_redirect === true && inbound.auto_route !== true) {
         report.error({ code: "SBK_TUN_AUTO_REDIRECT", path: joinPointer(path, "auto_redirect"), message: "auto_redirect needs auto_route.", suggestion: "Set auto_route to true." });
@@ -342,8 +345,43 @@ function checkWireguardKey(value: string, path: string, name: string, report: Re
   report.error({ code: "SBK_WIREGUARD_KEY", path, message: `The WireGuard ${name} must be 32 bytes in base64.`, suggestion: "Generate a pair with generateWireguardKeyPair()." });
 }
 
+function hasAny(item: JsonObject, names: readonly string[]): boolean {
+  return names.some((name) => asList(item[name]).some((value) => value !== ""));
+}
+
+function checkOpenvpn(endpoint: JsonObject, path: string, report: Report): void {
+  const at = (...keys: string[]) => joinPointer(path, ...keys);
+  const isServer = endpoint.type === "openvpn-server";
+  if (isServer) {
+    if (asList(endpoint.address).length === 0) report.error({ code: "SBK_OPENVPN_ADDRESS", path: at("address"), message: "An OpenVPN server needs the network it gives addresses from.", suggestion: 'Set address, such as ["10.8.0.1/24"].' });
+  } else {
+    const [one, many] = [asString(endpoint.server) !== "", asList(endpoint.servers).length > 0];
+    if (!one && !many) report.error({ code: "SBK_OPENVPN_ADDRESS", path: at("server"), message: "An OpenVPN client needs a server." });
+    if (one && many) report.error({ code: "SBK_OPENVPN_ADDRESS", path: at("servers"), message: "server and servers cannot be used together." });
+  }
+  if (endpoint.mode === "static_key") {
+    if (isJsonObject(endpoint.tls)) report.error({ code: "SBK_OPENVPN_MODE", path: at("tls"), message: "The mode static_key does not use TLS." });
+    if (!hasAny(endpoint, ["static_key", "static_key_path"])) report.error({ code: "SBK_OPENVPN_MODE", path: at("static_key"), message: "The mode static_key needs static_key or static_key_path." });
+    return;
+  }
+  for (const name of ["static_key", "static_key_path", "key_direction", "cipher"]) {
+    if (hasAny(endpoint, [name])) report.error({ code: "SBK_OPENVPN_MODE", path: at(name), message: `${name} only works in the mode static_key.` });
+  }
+  const tls = endpoint.tls;
+  if (!isJsonObject(tls)) {
+    report.error({ code: "SBK_TLS_REQUIRED", path: at("tls"), message: "OpenVPN needs tls, except in the mode static_key." });
+    return;
+  }
+  for (const name of isServer ? ["certificate", "key"] : ["certificate"]) {
+    if (hasAny(tls, [name, `${name}_path`]) || (name === "certificate" && !isServer && hasAny(tls, ["peer_fingerprint"]))) continue;
+    report.error({ code: "SBK_TLS_CERTIFICATE_MISSING", path: at("tls", name), message: isServer ? `The OpenVPN server needs ${name} or ${name}_path.` : "The OpenVPN client needs the certificate of the authority that signed the server's.", suggestion: `Set tls.${name}_path.` });
+  }
+}
+
 export function checkEndpoint(endpoint: JsonObject, path: string, report: Report): void {
   checkDialer(endpoint, path, report);
+  if (endpoint.type === "openvpn-client" || endpoint.type === "openvpn-server") checkOpenvpn(endpoint, path, report);
+  if (endpoint.type === "openconnect" && asString(endpoint.server) === "") report.error({ code: "SBK_OPENCONNECT_SERVER", path: joinPointer(path, "server"), message: "OpenConnect needs a server." });
   if (endpoint.type !== "wireguard") return;
   checkWireguardKey(asString(endpoint.private_key), joinPointer(path, "private_key"), "private key", report);
   if (asString(endpoint.detour) !== "" && Number(endpoint.listen_port) > 0) {
