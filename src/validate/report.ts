@@ -22,6 +22,10 @@ export class Report {
   warn(finding: Finding): void {
     this.issues.push(makeIssue({ severity: "warning", category: "semantic", ...finding }));
   }
+
+  info(finding: Finding): void {
+    this.issues.push(makeIssue({ severity: "info", category: "semantic", ...finding }));
+  }
 }
 
 export type ValidationContext = {

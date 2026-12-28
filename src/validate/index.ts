@@ -9,6 +9,7 @@ import { getSingboxJsonSchema, resolveSingboxRelease } from "../singbox/release.
 import { validatorFor, type SchemaCheck } from "../singbox/validator.js";
 import { checkDeprecations } from "./deprecations.js";
 import { checkNode, isManagedInbound } from "./node.js";
+import { checkPlatform } from "./platform.js";
 import { checkPorts } from "./ports.js";
 import { checkInbound, checkOutbound, checkProtocols } from "./protocol.js";
 import { checkReferences, collectTags } from "./references.js";
@@ -82,6 +83,7 @@ export function validateSingboxConfig(input: SingboxConfig | JsonValue, options:
   const context: ValidationContext = { config: value, target, release, excludedInbounds: new Set(options.excludedInbounds), report };
   checkReferences(context, check.references, collectTags(value));
   checkProtocols(context, (inbound) => target === "pasarguard-node" && isManagedInbound(inbound, context.excludedInbounds));
+  checkPlatform(context);
   checkPorts(context);
   checkRules(context);
   checkDeprecations(context);
