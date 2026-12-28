@@ -60,6 +60,12 @@ describe("analyzeConfig", () => {
     expect(codes({ inbounds: [{ type: "mixed", listen: "127.0.0.1", listen_port: 1080 }], outbounds: [{ type: "direct" }] })).toEqual([]);
   });
 
+  test("a rule that sends private addresses to a block outbound closes the private network", () => {
+    const config = (outbound: string) => ({ inbounds: [{ type: "vless", tag: "in", listen: "::", listen_port: 443 }], outbounds: [{ type: "direct", tag: "direct" }, { type: "block", tag: "block" }], route: { rules: [{ ip_is_private: true, outbound }] } });
+    expect(codes(config("block"))).not.toContain("SBK_SECURITY_PRIVATE_NETWORK");
+    expect(codes(config("direct"))).toContain("SBK_SECURITY_PRIVATE_NETWORK");
+  });
+
   test("finds rules that see nothing", () => {
     const rule = { domain_suffix: [".example"], action: "reject" };
     const config = (rules: JsonObject[]) => ({ inbounds: [{ type: "mixed", listen: "127.0.0.1", listen_port: 1080 }], outbounds: [{ type: "direct" }], route: { rules } });

@@ -61,7 +61,10 @@ export function analyzeConfig(input: SingboxConfig | JsonObject, options: Valida
 
   const route = asObject(config.route);
   const rules = sectionItems(route, "rules");
-  if (isServer && !rules.some(([, rule]) => rule.action === "reject" && (rule.ip_is_private === true || asList(rule.ip_cidr).length > 0))) {
+  // Older configs refuse traffic by sending it to an outbound of type "block".
+  const blocks = new Set(sectionItems(config, "outbounds").filter(([, outbound]) => outbound.type === "block").map(([, outbound]) => outbound.tag));
+  const refuses = (rule: JsonObject) => rule.action === "reject" || ((rule.action ?? "route") === "route" && blocks.has(rule.outbound));
+  if (isServer && !rules.some(([, rule]) => refuses(rule) && (rule.ip_is_private === true || asList(rule.ip_cidr).length > 0))) {
     report.warn({ code: "SBK_SECURITY_PRIVATE_NETWORK", category: "security", path: "/route/rules", message: "Users can reach the private network of the server, such as its local services.", suggestion: 'Add a rule with ip_is_private and the action "reject".' });
   }
   const sniff = rules.findIndex(([, rule]) => rule.action === "sniff");
