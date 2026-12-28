@@ -179,7 +179,7 @@ function freshObject(field, entry) {
 }
 
 /** Fields in use and the usual ones. All others wait in a menu. */
-export function Fields({ fields, value, path, entry, skip = [], addLabel = "Add a setting", bare, sections }) {
+export function Fields({ fields, value, path, entry, skip = [], addLabel = "Add a setting", bare, sections, beside }) {
   const parent = isObject(value) ? value : {};
   const at = pointer(path);
   const usable = visibleFields(fields, parent, entry).filter((field) => !skip.includes(field.name));
@@ -188,7 +188,7 @@ export function Fields({ fields, value, path, entry, skip = [], addLabel = "Add 
   const hidden = usable.filter((field) => !isShown(field) && !field.deprecated);
   const option = (field) => html`<option key=${field.name} value=${field.name}>${labelOf(field)}</option>`;
   return html`
-    ${shown.length > 0 && html`<div class="fields">${shown.map((field) => html`<${Field} key=${`${at}/${field.name}`} field=${field} parent=${parent} path=${[...path, field.name]} entry=${entry} optional=${!field.required && (bare || !ESSENTIAL.has(field.name))} />`)}</div>`}
+    ${shown.length > 0 && html`<div class="fields">${shown.map((field, index) => html`<${Field} key=${`${at}/${field.name}`} field=${field} parent=${parent} path=${[...path, field.name]} entry=${entry} paired=${Boolean(beside)} optional=${!field.required && (bare || !ESSENTIAL.has(field.name))} />${index === 0 && beside}`)}</div>`}
     ${hidden.length > 0 && html`<span class="select more"><select aria-label=${addLabel} value="" onChange=${(event) => {
       const field = hidden.find((item) => item.name === event.target.value);
       event.target.value = "";
@@ -198,7 +198,7 @@ export function Fields({ fields, value, path, entry, skip = [], addLabel = "Add 
     }}><option value="">${addLabel}</option>${sections ? sections.map(([label, names]) => html`<optgroup key=${label} label=${label}>${hidden.filter((field) => names.includes(field.name)).map(option)}</optgroup>`) : hidden.map(option)}</select><${Icon} name="plus" /></span>`}`;
 }
 
-function Field({ field, parent, path, entry, optional }) {
+function Field({ field, parent, path, entry, optional, paired }) {
   const id = `f${pointer(path).replace(/[^\w-]/g, "-")}`;
   const value = parent[field.name];
   const set = (next) => store.change(path, isEmpty(next) ? undefined : next);
@@ -216,7 +216,7 @@ function Field({ field, parent, path, entry, optional }) {
   if (field.control === "object" && !hasShorthand) return html`<${ObjectField} ...${{ field, value, path, entry, label, remove, at }} />`;
   if (field.control === "list") return html`<${ListField} ...${{ field, value, path, entry, label, remove, at }} />`;
 
-  const wide = field.name === "tag" || (field.multiple && field.reference) || field.control === "textarea" || field.control === "json" || field.control === "map" || (field.multiple && field.control !== "select" && field.name !== "alpn" && field.name !== "short_id");
+  const wide = (field.name === "tag" && !paired) || (field.multiple && field.reference) || field.control === "textarea" || field.control === "json" || field.control === "map" || (field.multiple && field.control !== "select" && field.name !== "alpn" && field.name !== "short_id");
   const control = () => {
     if (field.reference && field.multiple) return html`<${Toggles} tags label=${label} options=${tagsOf(field.reference, entry.tag)} value=${value} onChange=${set} />`;
     if (field.reference) return html`<${Select} tags id=${id} value=${value} options=${tagsOf(field.reference, entry.tag)} onChange=${set} />`;
@@ -270,7 +270,13 @@ function ListField({ field, value, path, entry, label, remove, at }) {
   </fieldset>`;
 }
 
-const Segments = ({ label, options, value, onChange }) => html`<div class="segments" role="radiogroup" aria-label=${label}>${options.map(([key, text]) => html`<button type="button" role="radio" key=${key} aria-checked=${key === value} onClick=${() => key !== value && onChange(key)}>${text}</button>`)}</div>`;
+/** A choice that is not a field of its own in sing-box, such as TLS or REALITY. */
+export function Choice({ id, label, options, value, onChange, children, wide }) {
+  const groups = options.some((option) => option[2]) ? [...new Set(options.map((option) => option[2]))] : undefined;
+  const draw = ([key, text]) => html`<option key=${key} value=${key}>${text}</option>`;
+  return html`<div class=${`field${wide ? " wide" : ""}`}><div class="label"><label for=${id}>${label}</label></div>
+    <span class="select"><select id=${id} value=${value} onChange=${(event) => onChange(event.target.value)}>${groups ? groups.map((group) => html`<optgroup key=${group} label=${group}>${options.filter((option) => option[2] === group).map(draw)}</optgroup>`) : options.map(draw)}</select><${Icon} name="chevron-down" /></span>${children}</div>`;
+}
 
 /** TLS, REALITY or nothing: one choice for what are two switches in sing-box. */
 function TlsGroup({ field, entry, path, form, side }) {
@@ -292,7 +298,7 @@ function TlsGroup({ field, entry, path, form, side }) {
   const known = field.fields ?? [];
   const reality = known.find((item) => item.name === "reality");
   return html`
-    <${Segments} label="Encryption" value=${mode} onChange=${choose} options=${[["off", "None"], ["tls", "TLS"], ...(canReality || mode === "reality" ? [["reality", "REALITY"]] : [])]} />
+    <${Choice} wide id="tls-mode" label="Security type" value=${mode} onChange=${choose} options=${[["off", "None"], ["tls", "TLS"], ...(canReality || mode === "reality" ? [["reality", "REALITY"]] : [])]} />
     <${Issues} path=${[...path, "tls"]} deep=${mode === "off"} />
     ${mode !== "off" && html`<${Fields} fields=${known} value=${tls} path=${[...path, "tls"]} entry=${entry} skip=${["enabled", "reality"]} addLabel="Add a TLS setting" />`}
     ${mode === "reality" && html`<div data-path=${pointer([...path, "tls", "reality"])}><${Issues} path=${[...path, "tls", "reality"]} deep=${false} /><${Fields} fields=${reality?.fields ?? []} value=${tls.reality} path=${[...path, "tls", "reality"]} entry=${entry} skip=${["enabled"]} addLabel="Add a REALITY setting" /></div>`}`;
@@ -308,47 +314,38 @@ function TransportGroup({ field, entry, path, form }) {
     store.replace(path, kit.dropHiddenFields(form, setIn(entry, ["transport"], value)));
   };
   return html`
-    <${Segments} label="Transport" value=${type} onChange=${choose} options=${[["", "Plain TCP"], ...types.filter((item) => item !== "").map((item) => [item, wordOf(item)])]} />
+    <${Choice} wide id="transport-type" label="Transport type" value=${type} onChange=${choose} options=${[["", "Plain TCP"], ...types.filter((item) => item !== "").map((item) => [item, wordOf(item)])]} />
     <${Issues} path=${[...path, "transport"]} deep=${type === ""} />
     ${type !== "" && html`<${Fields} fields=${field.fields ?? []} value=${entry.transport} path=${[...path, "transport"]} entry=${entry} skip=${["type"]} />`}`;
 }
 
-const ABOUT = {
-  general: "Name, address and port",
-  transport: "What the connection is wrapped in",
-  tls: "Encryption and disguise",
-  multiplex: "Several connections inside one",
-  users: "Who may connect",
-  when: "Every kind of condition must match. Domains and IP addresses count as one kind: any of them is enough.",
-  action: "What happens to it"
-};
+const HEADS = { transport: ["route", "Transport"], tls: ["shield", "Security"], users: ["users", "Users"], when: ["waypoints", "When"], action: ["arrow-up-from-line", "Then"] };
+const WHEN = "Every kind of condition must match. Domains and IP addresses count as one kind: any of them is enough.";
 
-export function Form({ form, entry, path, kind }) {
+export function Form({ form, entry, path, kind, beside }) {
   const isRule = kind === "rule" || kind === "dnsrule";
-  return html`<div class="form">${form.groups.map((group) => {
+  return html`<div class="form">${form.groups.map((group, at) => {
     const single = group.fields.length === 1 && group.fields[0].control === "object" && group.fields[0].name === group.id ? group.fields[0] : undefined;
     const skip = isRule ? (entry.type === "logical" ? [] : ["type", "mode", "rules"]) : ["type"];
     const names = group.fields.map((field) => field.name);
     const used = names.filter((name) => entry[name] !== undefined && !skip.includes(name));
     const hasIssue = names.some((name) => issuesAt([...path, name], true).length > 0);
     if (group.fields.every((field) => skip.includes(field.name))) return null;
-    const hint = kind === "settings" ? undefined : group.id === "general" && entry.listen_port === undefined && entry.server === undefined ? "Name" : ABOUT[group.id];
-    const label = group.id === "protocol" ? (entry.outbounds ? "Group" : `${form.label} options`) : group.label;
     const alwaysTls = kind === "dnsserver" && single && group.id === "tls";
-    const body = html`${group.id === "when" && used.length === 0 && entry.type !== "logical" && html`<p class="hint">No conditions, so this applies to all traffic.</p>`}${
+    const body = html`${group.id === "when" && html`<p class="hint">${used.length === 0 && entry.type !== "logical" ? "No conditions, so this applies to all traffic." : WHEN}</p>`}${
       alwaysTls
         ? html`<p class="hint">Always on for this kind of server.</p><${Issues} path=${[...path, "tls"]} deep=${false} /><${Fields} fields=${single.fields.map((field) => ({ ...field, visibleWhen: field.visibleWhen?.filter((condition) => condition.path.join() !== "enabled") }))} value=${entry.tls} path=${[...path, "tls"]} entry=${entry} skip=${["enabled", "reality"]} bare addLabel="Add a TLS setting" />`
       : single && group.id === "tls" && single.fields?.some((field) => field.name === "enabled")
         ? html`<${TlsGroup} field=${single} entry=${entry} path=${path} form=${form} side=${kind} />`
         : single && group.id === "transport"
           ? html`<${TransportGroup} field=${single} entry=${entry} path=${path} form=${form} />`
-          : html`<${Fields} fields=${group.fields} value=${entry} path=${path} entry=${entry} skip=${skip} bare=${isRule && group.id !== "action"} sections=${group.sections} addLabel=${group.id === "when" ? "Add a condition" : "Add a setting"} />`
+          : html`<${Fields} fields=${group.fields} value=${entry} path=${path} entry=${entry} skip=${skip} bare=${isRule && group.id !== "action"} sections=${group.sections} beside=${at === 0 ? beside : undefined} addLabel=${group.id === "when" ? "Add a condition" : "Add a setting"} />`
     }`;
-    const docs = group.docs && html`<a href=${group.docs} target="_blank" rel="noreferrer">sing-box docs</a>`;
     if (group.advanced || group.id === "multiplex") {
-      return html`<details class="group" key=${group.id} open=${hasIssue || undefined}><summary><${Icon} name="chevron-down" /><h3>${label}</h3><span class="hint">${used.length > 0 ? `${used.length} set` : "Defaults"}</span></summary><div class="body">${body}${docs}</div></details>`;
+      return html`<details class="group" key=${group.id} open=${hasIssue || undefined}><summary><h3>${group.label}</h3><span class="hint">${used.length > 0 ? `${used.length} set` : "Defaults"}</span><${Icon} name="chevron-down" /></summary><div class="body">${body}</div></details>`;
     }
-    return html`<section class="group" key=${group.id}><div class="about"><h3>${label}</h3>${hint && html`<p>${hint}</p>`}${docs}</div><div class="body">${body}
+    const [icon, title] = HEADS[group.id] ?? [];
+    return html`<section class=${`group${title && at > 0 ? " ruled" : ""}`} key=${group.id}>${title && html`<h3><${Icon} name=${icon} />${title}</h3>`}<div class="body">${body}
       ${form.managedUsers && group.id === "general" && html`<p class="hint">The panel adds the users of this inbound.</p>`}</div></section>`;
   })}</div>`;
 }
